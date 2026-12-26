@@ -1,0 +1,58 @@
+{
+  "schema": 1,
+  "name": "onemail plugins",
+  "plugins": [
+    {
+      "id": "invoice",
+      "name": "发票助手",
+      "nameEn": "Invoice Assistant",
+      "desc": "从邮件里自动归集发票，按月汇总与报销",
+      "descEn": "Collect invoices from mail and total them by month",
+      "author": "云效工作室",
+      "authorEn": "Yunxiao Studio",
+      "version": "1.5.0",
+      "category": "mail",
+      "icon": "receipt",
+      "tone": "blue",
+      "verified": true,
+      "featured": true,
+      "rating": 4.8,
+      "installs": "1.2k",
+      "permissions": ["mail.read", "storage", "ui"]
+    },
+    {
+      "id": "todo",
+      "name": "待办清单",
+      "nameEn": "To-dos",
+      "desc": "把邮件一键转成待办，按项目与截止日期管理",
+      "descEn": "Turn any email into a to-do with due dates",
+      "author": "onemail 官方",
+      "authorEn": "onemail",
+      "version": "2.1.0",
+      "category": "office",
+      "icon": "list",
+      "tone": "green",
+      "verified": true,
+      "featured": true,
+      "rating": 4.9,
+      "installs": "2.4k",
+      "permissions": ["storage", "ui"]
+    },
+    {
+      "id": "parcel",
+      "name": "快递查询",
+      "nameEn": "Parcel Tracker",
+      "desc": "自动识别邮件里的运单号，追踪物流进度",
+      "descEn": "Detect tracking numbers and follow every delivery",
+      "author": "社区插件",
+      "authorEn": "Community",
+      "version": "1.0.3",
+      "category": "life",
+      "icon": "truck",
+      "tone": "teal",
+      "rating": 4.5,
+      "installs": "430",
+      "permissions": ["mail.read", "ui"]
+    }
+  ]
+}

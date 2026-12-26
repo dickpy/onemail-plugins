@@ -1,0 +1,12 @@
+{
+  "id": "invoice",
+  "name": "发票助手",
+  "nameEn": "Invoice Assistant",
+  "desc": "从邮件里自动归集发票，按月汇总与报销",
+  "descEn": "Collect invoices from mail and total them by month",
+  "author": "云效工作室",
+  "authorEn": "Yunxiao Studio",
+  "version": "1.5.0",
+  "entry": "index.html",
+  "permissions": ["mail.read", "storage", "ui"]
+}

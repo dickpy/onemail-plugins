@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>快递查询</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; }
+  body { font-family: "Segoe UI Variable", "Segoe UI", "Microsoft YaHei UI", "PingFang SC", sans-serif; color: #1b1b20; background: #fff; font-size: 13px; }
+  .wrap { max-width: 820px; margin: 0 auto; padding: 32px 28px; }
+  .head { display: flex; align-items: center; gap: 12px; }
+  .icon { width: 38px; height: 38px; border-radius: 10px; background: #e5f6f6; color: #0f868e; display: flex; align-items: center; justify-content: center; }
+  h1 { margin: 0; font-size: 19px; font-weight: 700; }
+  .sub { margin-top: 3px; font-size: 12px; color: #75757d; }
+  .grow { flex: 1; }
+  .btn { height: 34px; padding: 0 15px; border: 0; border-radius: 10px; background: #1c2333; color: #fff; font-size: 12.5px; font-weight: 600; cursor: pointer; font-family: inherit; }
+  .btn:hover { filter: brightness(1.1); }
+  .btn:disabled { opacity: .55; }
+  .list { margin-top: 20px; border: 1px solid #ececf0; border-radius: 14px; overflow: hidden; }
+  .row { display: flex; align-items: center; gap: 12px; padding: 13px 15px; border-top: 1px solid #f2f2f5; }
+  .row:first-child { border-top: none; }
+  .row .t { flex: 1; min-width: 0; }
+  .row .subject { font-size: 13px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .row .meta { margin-top: 3px; font-size: 11.5px; color: #75757d; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .row .code { flex: none; font-size: 11.5px; font-weight: 600; color: #0f868e; background: #e5f6f6; border-radius: 6px; padding: 3px 8px; font-variant-numeric: tabular-nums; }
+  .row .open { flex: none; border: 0; background: none; color: #0a6fe6; font-size: 11.5px; cursor: pointer; font-family: inherit; padding: 4px 2px; }
+  .row .open:hover { text-decoration: underline; }
+  .empty { padding: 46px 0; text-align: center; color: #a3a3aa; font-size: 12.5px; }
+  .foot { margin-top: 14px; font-size: 11.5px; color: #a3a3aa; }
+</style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="head">
+      <div class="icon"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7h11v9H3zM14 10h4l3 3v3h-7z"/><circle cx="7" cy="18" r="1.6"/><circle cx="17" cy="18" r="1.6"/></svg></div>
+      <div><h1>快递查询</h1><div class="sub">自动识别邮件里的运单号，追踪物流进度</div></div>
+      <div class="grow"></div>
+      <button class="btn" id="scan">扫描邮件</button>
+    </div>
+    <div class="list" id="list"><div class="empty">正在扫描…</div></div>
+    <div class="foot" id="status"></div>
+  </div>
+<script>
+  (function () {
+    var list = document.getElementById('list');
+    var status = document.getElementById('status');
+    var scanBtn = document.getElementById('scan');
+    var KEYWORDS = ['快递', '运单', '物流', '顺丰', '中通', '圆通', '申通', '韵达', '京东物流', 'EMS', 'DHL', 'FedEx'];
+    var CODE = /\b([A-Z]{2}\d{9,13}|[A-Z]{1,2}\d{9,12}|\d{10,15})\b/;
+
+    function trackingOf(mail) {
+      var match = ((mail.subject || '') + ' ' + (mail.snippet || '')).match(CODE);
+      return match ? match[1] : '';
+    }
+
+    function isParcel(mail) {
+      var text = (mail.subject || '') + ' ' + (mail.snippet || '');
+      return CODE.test(text) || KEYWORDS.some(function (word) { return text.indexOf(word) !== -1; });
+    }
+
+    function render(mails) {
+      list.innerHTML = '';
+      if (!mails.length) {
+        list.innerHTML = '<div class="empty">没有找到和快递相关的邮件</div>';
+        return;
+      }
+      mails.forEach(function (mail) {
+        var row = document.createElement('div');
+        row.className = 'row';
+        var sender = mail.from && (mail.from.name || mail.from.email) || '';
+        var code = trackingOf(mail);
+        var date = new Date(mail.date).toLocaleDateString('zh-CN', { month: '2-digit', day: '2-digit' });
+        row.innerHTML =
+          '<div class="t"><div class="subject"></div><div class="meta"></div></div>' +
+          (code ? '<span class="code"></span>' : '') +
+          '<button class="open">查看邮件</button>';
+        row.querySelector('.subject').textContent = mail.subject || '（无主题）';
+        row.querySelector('.meta').textContent = sender + ' · ' + date;
+        if (code) row.querySelector('.code').textContent = code;
+        row.querySelector('.open').addEventListener('click', function () { window.onemail.ui.openMail(mail.id); });
+        list.appendChild(row);
+      });
+    }
+
+    async function scan() {
+      scanBtn.disabled = true;
+      status.textContent = '正在扫描邮件…';
+      try {
+        var results = [];
+        for (var i = 0; i < KEYWORDS.length; i += 4) {
+          var part = await window.onemail.mail.search(KEYWORDS.slice(i, i + 4).join(' '), { limit: 30 });
+          results = results.concat(part);
+        }
+        var seen = {};
+        results = results.filter(function (mail) {
+          if (seen[mail.id]) return false;
+          seen[mail.id] = true;
+          return isParcel(mail);
+        }).sort(function (a, b) { return new Date(b.date) - new Date(a.date); }).slice(0, 20);
+        render(results);
+        status.textContent = '共找到 ' + results.length + ' 封与快递相关的邮件';
+      } catch (error) {
+        status.textContent = '扫描失败：' + error.message;
+      } finally {
+        scanBtn.disabled = false;
+      }
+    }
+
+    scanBtn.addEventListener('click', scan);
+    scan();
+  })();
+</script>
+</body>
+</html>

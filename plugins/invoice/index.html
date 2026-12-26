@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>发票助手</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; }
+  body { font-family: "Segoe UI Variable", "Segoe UI", "Microsoft YaHei UI", "PingFang SC", sans-serif; color: #1b1b20; background: #fff; font-size: 13px; }
+  .wrap { height: 100%; display: flex; flex-direction: column; padding: 24px 28px 0; overflow: hidden; }
+  .head { display: flex; align-items: center; gap: 12px; }
+  .icon { width: 38px; height: 38px; border-radius: 10px; background: #e9f2ff; color: #1668d9; display: flex; align-items: center; justify-content: center; }
+  h1 { margin: 0; font-size: 17px; font-weight: 700; }
+  .sub { margin-top: 2px; font-size: 11.5px; color: #75757d; }
+  .grow { flex: 1; }
+  .btn { display: inline-flex; align-items: center; gap: 6px; height: 34px; padding: 0 15px; border: 0; border-radius: 10px; background: #1c2333; color: #fff; font-size: 12.5px; font-weight: 600; cursor: pointer; font-family: inherit; }
+  .btn:hover { filter: brightness(1.1); }
+  .btn:disabled { opacity: .55; cursor: default; }
+  .pill { display: inline-flex; align-items: center; height: 32px; padding: 0 12px; border: 1px solid #e7e7eb; border-radius: 9px; font-size: 12px; color: #1b1b20; }
+  .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 11px; margin-top: 18px; }
+  .stat { border: 1px solid #ececf0; border-radius: 13px; padding: 12px 15px; background: #fbfbfd; }
+  .stat .k { font-size: 11.5px; color: #75757d; }
+  .stat .v { font-size: 22px; font-weight: 700; margin-top: 3px; letter-spacing: -.3px; }
+  .stat .v small { font-size: 11.5px; font-weight: 500; color: #a3a3aa; margin-left: 4px; }
+  .stat .v.blue { color: #0a6fe6; }
+  .table { margin-top: 15px; border: 1px solid #ececf0; border-radius: 13px; overflow: hidden; flex: 1; min-height: 0; display: flex; flex-direction: column; }
+  .tr { display: grid; grid-template-columns: 68px 1.1fr 1.7fr 104px 72px; align-items: center; gap: 8px; padding: 0 14px; height: 42px; font-size: 12px; border-top: 1px solid #f2f2f5; flex: none; }
+  .tr.th { height: 34px; background: #fafafc; border-top: none; font-size: 11px; color: #a3a3aa; }
+  .rows { overflow: auto; min-height: 0; }
+  .tr .nm { font-weight: 550; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .tr .muted { color: #75757d; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .tr .r { text-align: right; font-variant-numeric: tabular-nums; }
+  .tr .link { color: #0a6fe6; font-size: 11.5px; background: none; border: 0; padding: 0; cursor: pointer; text-align: left; font-family: inherit; }
+  .tr .link:hover { text-decoration: underline; }
+  .empty { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; color: #a3a3aa; font-size: 12px; padding: 40px 0; }
+  .empty b { color: #1b1b20; font-size: 13.5px; }
+  .foot { flex: none; padding: 12px 0; display: flex; align-items: center; gap: 8px; font-size: 11px; color: #a3a3aa; }
+  .dot { width: 6px; height: 6px; border-radius: 50%; background: #1aa36b; }
+</style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="head">
+      <div class="icon"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h9l4 4v14H6z"/><path d="M9 11h6M9 15h6M9 7h3"/></svg></div>
+      <div><h1>发票助手</h1><div class="sub">从邮件中自动归集的发票</div></div>
+      <div class="grow"></div>
+      <div class="pill" id="month"></div>
+      <button class="btn" id="scan">从邮箱提取</button>
+    </div>
+    <div class="stats">
+      <div class="stat"><div class="k">匹配邮件</div><div class="v" id="count">0 <small>封</small></div></div>
+      <div class="stat"><div class="k">可识别金额</div><div class="v blue" id="sum">¥0</div></div>
+      <div class="stat"><div class="k">最近一封</div><div class="v" id="latest" style="font-size:17px">—</div></div>
+    </div>
+    <div class="table" id="table">
+      <div class="tr th"><span>日期</span><span>发件人</span><span>主题</span><span class="r">金额</span><span></span></div>
+      <div class="rows" id="rows"></div>
+    </div>
+    <div class="foot"><span class="dot"></span><span id="status">正在读取邮箱…</span></div>
+  </div>
+<script>
+  (function () {
+    var rows = document.getElementById('rows');
+    var status = document.getElementById('status');
+    var scanBtn = document.getElementById('scan');
+    var month = new Date().toLocaleDateString('zh-CN', { year: 'numeric', month: 'long' });
+    document.getElementById('month').textContent = month;
+
+    function amountOf(mail) {
+      var text = (mail.subject || '') + ' ' + (mail.snippet || '');
+      var match = text.match(/(?:¥|￥|RMB|CNY)\s?([0-9][0-9,]*(?:\.[0-9]{1,2})?)/);
+      return match ? Number(match[1].replace(/,/g, '')) : null;
+    }
+
+    function formatDate(value) {
+      var date = new Date(value);
+      return (date.getMonth() + 1).toString().padStart(2, '0') + '-' + date.getDate().toString().padStart(2, '0');
+    }
+
+    function render(mails) {
+      var total = 0;
+      var found = 0;
+      rows.innerHTML = '';
+      if (!mails.length) {
+        rows.innerHTML = '<div class="empty"><b>还没有找到发票邮件</b><span>试试点击「从邮箱提取」重新扫描</span></div>';
+      }
+      mails.forEach(function (mail) {
+        var amount = amountOf(mail);
+        if (amount !== null) { total += amount; found += 1; }
+        var row = document.createElement('div');
+        row.className = 'tr';
+        var sender = mail.from && (mail.from.name || mail.from.email) || '未知发件人';
+        row.innerHTML =
+          '<span class="muted">' + formatDate(mail.date) + '</span>' +
+          '<span class="nm">' + escapeHtml(sender) + '</span>' +
+          '<span class="muted">' + escapeHtml(mail.subject || '（无主题）') + '</span>' +
+          '<span class="r">' + (amount === null ? '—' : '¥' + amount.toLocaleString('zh-CN')) + '</span>' +
+          '<button class="link">查看邮件</button>';
+        row.querySelector('.link').addEventListener('click', function () { window.onemail.ui.openMail(mail.id); });
+        rows.appendChild(row);
+      });
+      document.getElementById('count').innerHTML = mails.length + ' <small>封</small>';
+      document.getElementById('sum').textContent = '¥' + total.toLocaleString('zh-CN');
+      document.getElementById('latest').textContent = mails.length ? formatDate(mails[0].date) : '—';
+      status.textContent = '已扫描 ' + mails.length + ' 封邮件，其中 ' + found + ' 封包含金额';
+    }
+
+    function escapeHtml(value) {
+      return String(value).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; });
+    }
+
+    async function scan() {
+      scanBtn.disabled = true;
+      status.textContent = '正在读取邮箱…';
+      try {
+        var mails = await window.onemail.mail.search('发票', { limit: 50 });
+        render(mails);
+        await window.onemail.storage.set('lastScan', Date.now());
+      } catch (error) {
+        status.textContent = '读取失败：' + error.message;
+      } finally {
+        scanBtn.disabled = false;
+      }
+    }
+
+    scanBtn.addEventListener('click', scan);
+    scan();
+  })();
+</script>
+</body>
+</html>

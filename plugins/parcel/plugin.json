@@ -1,0 +1,12 @@
+{
+  "id": "parcel",
+  "name": "快递查询",
+  "nameEn": "Parcel Tracker",
+  "desc": "自动识别邮件里的运单号，追踪物流进度",
+  "descEn": "Detect tracking numbers and follow every delivery",
+  "author": "社区插件",
+  "authorEn": "Community",
+  "version": "1.0.3",
+  "entry": "index.html",
+  "permissions": ["mail.read", "ui"]
+}

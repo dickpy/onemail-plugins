@@ -1,0 +1,12 @@
+{
+  "id": "todo",
+  "name": "待办清单",
+  "nameEn": "To-dos",
+  "desc": "把邮件一键转成待办，按项目与截止日期管理",
+  "descEn": "Turn any email into a to-do with due dates",
+  "author": "onemail 官方",
+  "authorEn": "onemail",
+  "version": "2.1.0",
+  "entry": "index.html",
+  "permissions": ["storage", "ui"]
+}
